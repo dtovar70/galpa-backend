@@ -1,5 +1,9 @@
 import { z } from 'zod'
 
+const GALPA_PRODUCTION_ORIGIN = 'https://galpa.kodaryrs.com'
+const GALPA_KODARY_STATUS_URL =
+    'https://api.kodaryrs.com/api/status/WdA4y_ze1bXuyb5JwKoyt2wb6VKbMu-laceJFLvK0A8'
+
 /** "true"/"false" (and 1/0, yes/no) from the environment; unset or empty stays undefined. */
 const optionalBoolean = z
     .enum(['true', 'false', '1', '0', 'yes', 'no', ''])
@@ -188,7 +192,7 @@ const envObject = z.object({
     RESEND_API_KEY: optionalString,
     /**
      * KODARY service-status endpoint (`https://api.kodaryrs.com/api/status/<key>`). While KODARY
-     * reports the project suspended or inactive, the API answers 503. Unset: never blocks.
+     * reports the project suspended or inactive, the API answers 503. Optional override for Galpa production.
      */
     KODARY_STATUS_URL: optionalString.pipe(z.url().optional()),
 })
@@ -286,5 +290,16 @@ export function validateEnv(config: Record<string, unknown>): Env {
             .join('\n')
         throw new Error(`Invalid environment variables:\n${issues}`)
     }
-    return result.data
+    const env = result.data
+    if (env.NODE_ENV === 'production' && !env.KODARY_STATUS_URL) {
+        const publicOrigins = [
+            new URL(env.PUBLIC_SITE_URL).origin,
+            new URL(env.PUBLIC_API_URL).origin,
+            ...env.CORS_ORIGIN,
+        ]
+        if (publicOrigins.includes(GALPA_PRODUCTION_ORIGIN)) {
+            env.KODARY_STATUS_URL = GALPA_KODARY_STATUS_URL
+        }
+    }
+    return env
 }
