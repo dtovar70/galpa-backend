@@ -4,6 +4,7 @@ import { getDataSourceToken } from '@nestjs/typeorm'
 import request from 'supertest'
 import { AppModule } from '../src/app.module.js'
 import { createValidationPipe } from '../src/common/pipes/validation.pipe.js'
+import { ServiceStatusClient } from '../src/status-guard/nest/index.js'
 import { catalogRepository } from './fixtures/catalogs.js'
 
 /**
@@ -60,6 +61,22 @@ describe('App (e2e)', () => {
         for (let i = 0; i < 130; i++) {
             await request(app.getHttpServer()).get('/api/health').expect(200)
         }
+    })
+
+    it('blocks the API while KODARY reports suspension and resumes when it reports active', async () => {
+        const status = vi.spyOn(app.get(ServiceStatusClient), 'getStatus').mockResolvedValue({
+            status: 'suspended',
+            name: 'Galpa',
+            message: 'Servicio suspendido',
+        })
+        await request(app.getHttpServer())
+            .get('/api/auth/me')
+            .expect(503)
+            .expect({ status: 'suspended', message: 'Servicio suspendido' })
+        await request(app.getHttpServer()).get('/api/health').expect(200)
+
+        status.mockResolvedValue({ status: 'active', name: 'Galpa', message: null })
+        await request(app.getHttpServer()).get('/api/auth/me').expect(401)
     })
 
     it('GET /api/auth/me without a session is rejected', () => {

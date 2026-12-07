@@ -203,6 +203,30 @@ describe('envSchema (production)', () => {
         const env = validateEnv(PRODUCTION)
         expect(env.NODE_ENV).toBe('production')
         expect(env.CORS_ORIGIN).toEqual(['https://galpa.com.ve', 'https://www.galpa.com.ve'])
+        expect(env.KODARY_STATUS_URL).toBeUndefined()
+    })
+
+    it.each(['PUBLIC_SITE_URL', 'PUBLIC_API_URL', 'CORS_ORIGIN'])(
+        'defaults the KODARY endpoint when %s matches the Galpa production origin',
+        (key) => {
+            const env = validateEnv({ ...PRODUCTION, [key]: 'https://galpa.kodaryrs.com' })
+            expect(env.KODARY_STATUS_URL).toMatch(/^https:\/\/api\.kodaryrs\.com\/api\/status\/.+$/)
+        },
+    )
+
+    it('uses the configured KODARY endpoint instead of the production default', () => {
+        const override = 'https://status.example.com/api/status/test'
+        const env = validateEnv({
+            ...PRODUCTION,
+            PUBLIC_SITE_URL: 'https://galpa.kodaryrs.com',
+            KODARY_STATUS_URL: override,
+        })
+        expect(env.KODARY_STATUS_URL).toBe(override)
+    })
+
+    it('keeps development disconnected even with the Galpa public site URL', () => {
+        const env = validateEnv({ ...BASE, PUBLIC_SITE_URL: 'https://galpa.kodaryrs.com' })
+        expect(env.KODARY_STATUS_URL).toBeUndefined()
     })
 
     it('refuses the development defaults, listing everything that is missing', () => {
